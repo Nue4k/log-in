@@ -160,4 +160,23 @@ class PolicyEngineTest {
         assertEquals("00:00", PolicyEngine.formatMinutes(0))
         assertEquals("24:00", PolicyEngine.formatMinutes(1440))
     }
+
+    @Test
+    fun nextAllowedWindowFindsSameDayLaterOrWrapsWeek() {
+        assertNull(PolicyEngine.nextAllowedWindow(emptyList(), dayOfWeek = 1, minuteOfDay = 600))
+
+        val slots = listOf(
+            ScheduleSlot(dayOfWeek = 1, startMinute = 9 * 60, endMinute = 10 * 60),
+            ScheduleSlot(dayOfWeek = 3, startMinute = 19 * 60, endMinute = 20 * 60),
+            ScheduleSlot(dayOfWeek = 3, startMinute = 8 * 60, endMinute = 9 * 60),
+        )
+        assertEquals(
+            ScheduleSlot(3, 19 * 60, 20 * 60),
+            PolicyEngine.nextAllowedWindow(slots, dayOfWeek = 3, minuteOfDay = 12 * 60),
+        )
+        assertEquals(
+            ScheduleSlot(1, 9 * 60, 10 * 60),
+            PolicyEngine.nextAllowedWindow(slots, dayOfWeek = 6, minuteOfDay = 23 * 60),
+        )
+    }
 }
