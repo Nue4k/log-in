@@ -13,7 +13,11 @@ class AppMonitorAccessibilityServiceTest {
         assertTrue(AppMonitorAccessibilityService.shouldIgnorePackage(own, own))
         assertTrue(AppMonitorAccessibilityService.shouldIgnorePackage("android", own))
         assertTrue(AppMonitorAccessibilityService.shouldIgnorePackage("com.android.systemui", own))
-        assertFalse(AppMonitorAccessibilityService.shouldIgnorePackage("com.instagram.android", own))
+        assertTrue(AppMonitorAccessibilityService.isTransientSystemPackage(null))
+        assertTrue(AppMonitorAccessibilityService.isTransientSystemPackage("android"))
+        assertTrue(AppMonitorAccessibilityService.isTransientSystemPackage("com.android.systemui"))
+        assertFalse(AppMonitorAccessibilityService.isTransientSystemPackage(own))
+        assertFalse(AppMonitorAccessibilityService.isTransientSystemPackage("com.instagram.android"))
     }
 
     @Test
