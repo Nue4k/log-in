@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personal.login.core.PolicyEngine
 import com.personal.login.core.ScheduleSlot
@@ -61,7 +59,6 @@ private val DAY_LABELS = listOf(
 
 private val ALL_DAYS = setOf(1, 2, 3, 4, 5, 6, 7)
 private val WEEKDAYS = setOf(1, 2, 3, 4, 5)
-private val DURATION_PRESETS = listOf(15, 30, 60)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -88,12 +85,6 @@ fun RuleEditorScreen(
                 }
             }.orEmpty(),
         )
-    }
-    var sessionLimitText by remember(existingPackageName) {
-        mutableStateOf(existingApp?.sessionLimitMinutes?.toString().orEmpty())
-    }
-    var dailyLimitText by remember(existingPackageName) {
-        mutableStateOf(existingApp?.dailyLimitMinutes?.toString().orEmpty())
     }
     var errorText by remember { mutableStateOf<String?>(null) }
 
@@ -183,8 +174,6 @@ fun RuleEditorScreen(
         }
 
         val targetApp = selectedApp!!
-        val hasValidFormTimer = parseLimitMinutes(sessionLimitText).let { it != null && it >= 1 } ||
-            parseLimitMinutes(dailyLimitText).let { it != null && it >= 1 }
 
         Column(
             modifier = Modifier
@@ -252,11 +241,7 @@ fun RuleEditorScreen(
 
             if (windows.isEmpty()) {
                 Text(
-                    text = if (hasValidFormTimer) {
-                        "Tanpa jadwal jam: bebas dibuka kapan saja selama batas durasi belum habis."
-                    } else {
-                        "Tanpa jadwal & tanpa batas durasi: terkunci penuh 24/7 (butuh PIN harian)."
-                    },
+                    text = "Belum ada jam main: aplikasi akan meminta PIN harian 24/7.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -287,29 +272,6 @@ fun RuleEditorScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "Batas Durasi Main (Opsional)",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            DurationLimitField(
-                label = "Batas per Sesi (menit)",
-                value = sessionLimitText,
-                onValueChange = {
-                    sessionLimitText = it
-                    errorText = null
-                },
-            )
-            DurationLimitField(
-                label = "Batas Harian (menit)",
-                value = dailyLimitText,
-                onValueChange = {
-                    dailyLimitText = it
-                    errorText = null
-                },
-            )
-
             if (errorText != null) {
                 Text(
                     text = errorText!!,
@@ -327,23 +289,13 @@ fun RuleEditorScreen(
                         errorText = scheduleError
                         return@Button
                     }
-                    val sessionLimit = validateLimitInput(sessionLimitText)
-                    if (sessionLimit is LimitResult.Invalid) {
-                        errorText = "Batas durasi harus angka minimal 1 menit."
-                        return@Button
-                    }
-                    val dailyLimit = validateLimitInput(dailyLimitText)
-                    if (dailyLimit is LimitResult.Invalid) {
-                        errorText = "Batas durasi harus angka minimal 1 menit."
-                        return@Button
-                    }
                     sqliteBridge.upsertManagedApp(
                         ManagedAppRow(
                             packageName = targetApp.packageName,
                             appLabel = targetApp.label,
                             isEnabled = isEnabled,
-                            sessionLimitMinutes = (sessionLimit as LimitResult.Valid).minutes,
-                            dailyLimitMinutes = (dailyLimit as LimitResult.Valid).minutes,
+                            sessionLimitMinutes = null,
+                            dailyLimitMinutes = null,
                             createdAtEpochMs = existingApp?.createdAtEpochMs ?: System.currentTimeMillis(),
                         ),
                     )
@@ -405,42 +357,6 @@ fun RuleEditorScreen(
             },
             onDismiss = { showAddWindowDialog = false },
         )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DurationLimitField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = { raw -> onValueChange(raw.filter { it.isDigit() }) },
-            label = { Text(text = label) },
-            placeholder = { Text(text = "Kosong = tanpa batas") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DURATION_PRESETS.forEach { preset ->
-                FilterChip(
-                    selected = value == preset.toString(),
-                    onClick = { onValueChange(preset.toString()) },
-                    label = { Text(text = "${preset}m") },
-                )
-            }
-            if (value.isNotEmpty()) {
-                FilterChip(
-                    selected = false,
-                    onClick = { onValueChange("") },
-                    label = { Text(text = "Kosongkan") },
-                )
-            }
-        }
     }
 }
 
@@ -578,18 +494,4 @@ private fun AddScheduleWindowDialog(
             }
         },
     )
-}
-
-private sealed class LimitResult {
-    data class Valid(val minutes: Int?) : LimitResult()
-    data object Invalid : LimitResult()
-}
-
-private fun parseLimitMinutes(text: String): Int? = text.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
-
-private fun validateLimitInput(text: String): LimitResult {
-    val trimmed = text.trim()
-    if (trimmed.isEmpty()) return LimitResult.Valid(null)
-    val value = trimmed.toIntOrNull() ?: return LimitResult.Invalid
-    return if (value >= 1) LimitResult.Valid(value) else LimitResult.Invalid
 }
