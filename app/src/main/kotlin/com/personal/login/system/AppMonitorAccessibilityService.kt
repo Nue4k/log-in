@@ -151,8 +151,7 @@ class AppMonitorAccessibilityService : AccessibilityService() {
         lastBlockedPackage = pkg
         lastBlockedElapsedMs = nowElapsed
 
-        // Kick target app out of foreground before launching LockActivity.
-        performGlobalAction(GLOBAL_ACTION_HOME)
+        // Present LockActivity directly over the target app as a Log-In gate instead of kicking to Home.
         val lockIntent = LockActivity.createIntent(
             context = this,
             packageName = pkg,

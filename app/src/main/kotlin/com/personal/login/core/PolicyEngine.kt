@@ -40,9 +40,16 @@ data class PolicyInput(
 )
 
 object PolicyEngine {
-    const val BYPASS_DURATION_MS = 15 * 60_000L
+    const val MIN_BYPASS_MINUTES = 1
+    const val DEFAULT_BYPASS_MINUTES = 15
+    const val MAX_BYPASS_MINUTES = 120
+    const val BYPASS_DURATION_MS = DEFAULT_BYPASS_MINUTES * 60_000L
+    const val MAX_BYPASS_DURATION_MS = MAX_BYPASS_MINUTES * 60_000L
     const val SESSION_RESET_COOLDOWN_MS = 5 * 60_000L
     const val MINUTES_PER_DAY = 1440
+
+    fun clampBypassDurationMs(minutes: Int): Long =
+        minutes.coerceIn(MIN_BYPASS_MINUTES, MAX_BYPASS_MINUTES) * 60_000L
 
     private val TIME_REGEX = Regex("""^(\d{2}):(\d{2})$""")
 

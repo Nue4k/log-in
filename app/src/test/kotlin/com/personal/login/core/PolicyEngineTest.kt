@@ -179,4 +179,13 @@ class PolicyEngineTest {
             PolicyEngine.nextAllowedWindow(slots, dayOfWeek = 6, minuteOfDay = 23 * 60),
         )
     }
+
+    @Test
+    fun clampBypassDurationMsEnforcesOneMinuteToTwoHours() {
+        assertEquals(1 * 60_000L, PolicyEngine.clampBypassDurationMs(0))
+        assertEquals(1 * 60_000L, PolicyEngine.clampBypassDurationMs(-10))
+        assertEquals(45 * 60_000L, PolicyEngine.clampBypassDurationMs(45))
+        assertEquals(120 * 60_000L, PolicyEngine.clampBypassDurationMs(120))
+        assertEquals(120 * 60_000L, PolicyEngine.clampBypassDurationMs(300))
+    }
 }
