@@ -35,6 +35,7 @@ import com.personal.login.core.ScheduleSlot
 import com.personal.login.data.BypassGrantRow
 import com.personal.login.data.KeystoreSecretStore
 import com.personal.login.data.SqliteBridge
+import com.personal.login.system.ScheduleAlarmScheduler
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -226,6 +227,11 @@ class LockActivity : ComponentActivity() {
                     expiresAtElapsedMs = nowElapsed + PolicyEngine.BYPASS_DURATION_MS,
                     expiresAtEpochMs = nowEpoch + PolicyEngine.BYPASS_DURATION_MS,
                 ),
+            )
+            ScheduleAlarmScheduler.scheduleBypassEnd(
+                context = this,
+                packageName = targetPackage,
+                triggerAtElapsedMs = nowElapsed + PolicyEngine.BYPASS_DURATION_MS,
             )
         }
         finish()
