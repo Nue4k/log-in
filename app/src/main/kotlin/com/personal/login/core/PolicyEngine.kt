@@ -122,4 +122,25 @@ object PolicyEngine {
         val min = minute % 60
         return "%02d:%02d".format(Locale.US, hour, min)
     }
+
+    fun nextAllowedWindow(
+        schedules: List<ScheduleSlot>,
+        dayOfWeek: Int,
+        minuteOfDay: Int,
+    ): ScheduleSlot? {
+        if (schedules.isEmpty()) return null
+        val sameDayLater = schedules
+            .filter { it.dayOfWeek == dayOfWeek && it.startMinute > minuteOfDay }
+            .minByOrNull { it.startMinute }
+        if (sameDayLater != null) return sameDayLater
+
+        for (offset in 1..7) {
+            val targetDay = ((dayOfWeek - 1 + offset) % 7) + 1
+            val match = schedules
+                .filter { it.dayOfWeek == targetDay }
+                .minByOrNull { it.startMinute }
+            if (match != null) return match
+        }
+        return null
+    }
 }
