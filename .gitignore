@@ -1,0 +1,22 @@
+# Secrets & local signing/SDK config
+*.jks
+*.keystore
+key.properties
+local.properties
+.env*
+
+# Local AI & internal working docs (publish curated docs only after prod approval)
+AGENTS.md
+docs/
+
+# Gradle, Android & IDE artifacts
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
