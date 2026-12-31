@@ -250,8 +250,14 @@ fun DashboardScreen(
                                         text = item.app.appLabel,
                                         style = MaterialTheme.typography.titleMedium,
                                     )
+                                    val subtitleParts = buildList {
+                                        add(item.statusLabel)
+                                        add("${item.scheduleCount} jadwal")
+                                        item.app.sessionLimitMinutes?.let { add("Sesi ${it}m") }
+                                        item.app.dailyLimitMinutes?.let { add("Harian ${it}m") }
+                                    }
                                     Text(
-                                        text = "${item.statusLabel} • ${item.scheduleCount} jadwal",
+                                        text = subtitleParts.joinToString(" • "),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (item.isBlocked) {
                                             MaterialTheme.colorScheme.error

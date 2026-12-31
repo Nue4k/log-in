@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -28,12 +30,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personal.login.core.PolicyEngine
 import com.personal.login.core.ScheduleSlot
@@ -53,6 +58,10 @@ private val DAY_LABELS = listOf(
     6 to "Sab",
     7 to "Min",
 )
+
+private val ALL_DAYS = setOf(1, 2, 3, 4, 5, 6, 7)
+private val WEEKDAYS = setOf(1, 2, 3, 4, 5)
+private val DURATION_PRESETS = listOf(15, 30, 60)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -80,10 +89,15 @@ fun RuleEditorScreen(
             }.orEmpty(),
         )
     }
-    var selectedDays by remember { mutableStateOf(setOf(1, 2, 3, 4, 5)) }
-    var startText by remember { mutableStateOf("19:00") }
-    var endText by remember { mutableStateOf("20:00") }
+    var sessionLimitText by remember(existingPackageName) {
+        mutableStateOf(existingApp?.sessionLimitMinutes?.toString().orEmpty())
+    }
+    var dailyLimitText by remember(existingPackageName) {
+        mutableStateOf(existingApp?.dailyLimitMinutes?.toString().orEmpty())
+    }
     var errorText by remember { mutableStateOf<String?>(null) }
+
+    var showAddWindowDialog by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
     val availableApps = remember(existingPackageName) {
@@ -169,6 +183,9 @@ fun RuleEditorScreen(
         }
 
         val targetApp = selectedApp!!
+        val hasValidFormTimer = parseLimitMinutes(sessionLimitText).let { it != null && it >= 1 } ||
+            parseLimitMinutes(dailyLimitText).let { it != null && it >= 1 }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -215,99 +232,30 @@ fun RuleEditorScreen(
             }
 
             Text(
-                text = "Jadwal Boleh Dibuka",
+                text = "Jadwal Waktu Main (Boleh Dibuka)",
                 style = MaterialTheme.typography.titleMedium,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DAY_LABELS.forEach { (dayIso, label) ->
-                    FilterChip(
-                        selected = dayIso in selectedDays,
-                        onClick = {
-                            selectedDays = if (dayIso in selectedDays) {
-                                selectedDays - dayIso
-                            } else {
-                                selectedDays + dayIso
-                            }
-                        },
-                        label = { Text(text = label) },
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedTextField(
-                    value = startText,
-                    onValueChange = {
-                        startText = it
-                        errorText = null
-                    },
-                    label = { Text(text = "Mulai (HH:mm)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = endText,
-                    onValueChange = {
-                        endText = it
-                        errorText = null
-                    },
-                    label = { Text(text = "Selesai (HH:mm)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
             Text(
-                text = "Rentang lintas tengah malam dipecah per hari (mis. 22:00–24:00 & 00:00–02:00).",
+                text = "Aplikasi hanya boleh dibuka pada jam ini; di luar jadwal otomatis terkunci.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (errorText != null) {
-                Text(
-                    text = errorText!!,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+
             OutlinedButton(
-                onClick = {
-                    val startMin = PolicyEngine.parseTimeToMinutes(startText, allowEndOfDay = false)
-                    val endMin = PolicyEngine.parseTimeToMinutes(endText, allowEndOfDay = true)
-                    if (selectedDays.isEmpty()) {
-                        errorText = "Pilih minimal satu hari."
-                        return@OutlinedButton
-                    }
-                    if (startMin == null || endMin == null) {
-                        errorText = "Format jam harus HH:mm (selesai maks 24:00)."
-                        return@OutlinedButton
-                    }
-                    val additions = selectedDays.sorted().map { day ->
-                        ScheduleSlot(dayOfWeek = day, startMinute = startMin, endMinute = endMin)
-                    }
-                    val candidate = (windows + additions).sortedWith(compareBy({ it.dayOfWeek }, { it.startMinute }))
-                    val validationError = PolicyEngine.validateScheduleSlots(candidate)
-                    if (validationError != null) {
-                        errorText = validationError
-                    } else {
-                        windows = candidate
-                        errorText = null
-                    }
-                },
+                onClick = { showAddWindowDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
             ) {
-                Text(text = "Tambah Jadwal")
+                Text(text = "+ Tambah Jam Main")
             }
 
             if (windows.isEmpty()) {
-                val hasTimer = existingApp?.sessionLimitMinutes != null || existingApp?.dailyLimitMinutes != null
                 Text(
-                    text = if (hasTimer) {
-                        "Tanpa jadwal: hanya dibatasi timer (bebas jam)."
+                    text = if (hasValidFormTimer) {
+                        "Tanpa jadwal jam: bebas dibuka kapan saja selama batas durasi belum habis."
                     } else {
-                        "Tanpa jadwal & timer: diblokir penuh 24/7 (butuh PIN harian)."
+                        "Tanpa jadwal & tanpa batas durasi: terkunci penuh 24/7 (butuh PIN harian)."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -339,13 +287,54 @@ fun RuleEditorScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "Batas Durasi Main (Opsional)",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            DurationLimitField(
+                label = "Batas per Sesi (menit)",
+                value = sessionLimitText,
+                onValueChange = {
+                    sessionLimitText = it
+                    errorText = null
+                },
+            )
+            DurationLimitField(
+                label = "Batas Harian (menit)",
+                value = dailyLimitText,
+                onValueChange = {
+                    dailyLimitText = it
+                    errorText = null
+                },
+            )
+
+            if (errorText != null) {
+                Text(
+                    text = errorText!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
                 onClick = {
-                    val validationError = PolicyEngine.validateScheduleSlots(windows)
-                    if (validationError != null) {
-                        errorText = validationError
+                    val scheduleError = PolicyEngine.validateScheduleSlots(windows)
+                    if (scheduleError != null) {
+                        errorText = scheduleError
+                        return@Button
+                    }
+                    val sessionLimit = validateLimitInput(sessionLimitText)
+                    if (sessionLimit is LimitResult.Invalid) {
+                        errorText = "Batas durasi harus angka minimal 1 menit."
+                        return@Button
+                    }
+                    val dailyLimit = validateLimitInput(dailyLimitText)
+                    if (dailyLimit is LimitResult.Invalid) {
+                        errorText = "Batas durasi harus angka minimal 1 menit."
                         return@Button
                     }
                     sqliteBridge.upsertManagedApp(
@@ -353,8 +342,8 @@ fun RuleEditorScreen(
                             packageName = targetApp.packageName,
                             appLabel = targetApp.label,
                             isEnabled = isEnabled,
-                            sessionLimitMinutes = existingApp?.sessionLimitMinutes,
-                            dailyLimitMinutes = existingApp?.dailyLimitMinutes,
+                            sessionLimitMinutes = (sessionLimit as LimitResult.Valid).minutes,
+                            dailyLimitMinutes = (dailyLimit as LimitResult.Valid).minutes,
                             createdAtEpochMs = existingApp?.createdAtEpochMs ?: System.currentTimeMillis(),
                         ),
                     )
@@ -405,4 +394,202 @@ fun RuleEditorScreen(
             }
         }
     }
+
+    if (showAddWindowDialog) {
+        AddScheduleWindowDialog(
+            existingWindows = windows,
+            onAdd = { updated ->
+                windows = updated
+                errorText = null
+                showAddWindowDialog = false
+            },
+            onDismiss = { showAddWindowDialog = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DurationLimitField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { raw -> onValueChange(raw.filter { it.isDigit() }) },
+            label = { Text(text = label) },
+            placeholder = { Text(text = "Kosong = tanpa batas") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DURATION_PRESETS.forEach { preset ->
+                FilterChip(
+                    selected = value == preset.toString(),
+                    onClick = { onValueChange(preset.toString()) },
+                    label = { Text(text = "${preset}m") },
+                )
+            }
+            if (value.isNotEmpty()) {
+                FilterChip(
+                    selected = false,
+                    onClick = { onValueChange("") },
+                    label = { Text(text = "Kosongkan") },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddScheduleWindowDialog(
+    existingWindows: List<ScheduleSlot>,
+    onAdd: (List<ScheduleSlot>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selectedDays by remember { mutableStateOf(ALL_DAYS) }
+    var editingStart by remember { mutableStateOf(true) }
+    var startHour by remember { mutableIntStateOf(19) }
+    var startMinute by remember { mutableIntStateOf(0) }
+    var endHour by remember { mutableIntStateOf(20) }
+    var endMinute by remember { mutableIntStateOf(0) }
+    var dialogError by remember { mutableStateOf<String?>(null) }
+
+    val startTotal = startHour * 60 + startMinute
+    val endTotal = endHour * 60 + endMinute
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Tambah Jam Main") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = selectedDays == ALL_DAYS,
+                        onClick = {
+                            selectedDays = ALL_DAYS
+                            dialogError = null
+                        },
+                        label = { Text(text = "Semua") },
+                    )
+                    FilterChip(
+                        selected = selectedDays == WEEKDAYS,
+                        onClick = {
+                            selectedDays = WEEKDAYS
+                            dialogError = null
+                        },
+                        label = { Text(text = "Hari Kerja") },
+                    )
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DAY_LABELS.forEach { (dayIso, label) ->
+                        FilterChip(
+                            selected = dayIso in selectedDays,
+                            onClick = {
+                                selectedDays = if (dayIso in selectedDays) {
+                                    selectedDays - dayIso
+                                } else {
+                                    selectedDays + dayIso
+                                }
+                                dialogError = null
+                            },
+                            label = { Text(text = label) },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = editingStart,
+                        onClick = { editingStart = true },
+                        label = { Text(text = "Mulai: ${PolicyEngine.formatMinutes(startTotal)}") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    FilterChip(
+                        selected = !editingStart,
+                        onClick = { editingStart = false },
+                        label = { Text(text = "Selesai: ${PolicyEngine.formatMinutes(endTotal)}") },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                key(editingStart) {
+                    DigitalTimeWheelPicker(
+                        hour = if (editingStart) startHour else endHour,
+                        minute = if (editingStart) startMinute else endMinute,
+                        allowEndOfDay = !editingStart,
+                        onTimeChange = { h, m ->
+                            if (editingStart) {
+                                startHour = h
+                                startMinute = m
+                            } else {
+                                endHour = h
+                                endMinute = m
+                            }
+                            dialogError = null
+                        },
+                    )
+                }
+                Text(
+                    text = "Lintas tengah malam dipecah per hari (22:00–24:00 & 00:00–02:00).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (dialogError != null) {
+                    Text(
+                        text = dialogError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (selectedDays.isEmpty()) {
+                        dialogError = "Pilih minimal satu hari."
+                        return@Button
+                    }
+                    val additions = selectedDays.sorted().map { day ->
+                        ScheduleSlot(dayOfWeek = day, startMinute = startTotal, endMinute = endTotal)
+                    }
+                    val candidate = (existingWindows + additions)
+                        .sortedWith(compareBy({ it.dayOfWeek }, { it.startMinute }))
+                    val validationError = PolicyEngine.validateScheduleSlots(candidate)
+                    if (validationError != null) {
+                        dialogError = validationError
+                    } else {
+                        onAdd(candidate)
+                    }
+                },
+            ) {
+                Text(text = "Tambahkan")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Batal")
+            }
+        },
+    )
+}
+
+private sealed class LimitResult {
+    data class Valid(val minutes: Int?) : LimitResult()
+    data object Invalid : LimitResult()
+}
+
+private fun parseLimitMinutes(text: String): Int? = text.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+
+private fun validateLimitInput(text: String): LimitResult {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return LimitResult.Valid(null)
+    val value = trimmed.toIntOrNull() ?: return LimitResult.Invalid
+    return if (value >= 1) LimitResult.Valid(value) else LimitResult.Invalid
 }
