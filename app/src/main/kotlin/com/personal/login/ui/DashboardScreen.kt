@@ -20,8 +20,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +27,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +45,6 @@ import com.personal.login.data.KeystoreSecretStore
 import com.personal.login.data.ManagedAppRow
 import com.personal.login.data.SqliteBridge
 import com.personal.login.system.PermissionChecker
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -70,12 +66,11 @@ fun DashboardScreen(
     secretStore: KeystoreSecretStore,
     onAddApp: () -> Unit,
     onEditApp: (String) -> Unit,
+    onPeekPin: () -> Unit,
     onFixPermissions: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
     fun loadItems(): List<ManagedAppUiState> {
         val nowDate = LocalDate.now()
@@ -148,7 +143,6 @@ fun DashboardScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddApp,
@@ -174,11 +168,7 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Layar Intip PIN hadir di T010.")
-                        }
-                    },
+                    onClick = onPeekPin,
                     modifier = Modifier.height(48.dp),
                 ) {
                     Text(text = "Intip PIN")

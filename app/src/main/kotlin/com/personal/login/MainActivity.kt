@@ -13,6 +13,7 @@ import com.personal.login.data.SqliteBridge
 import com.personal.login.system.PermissionChecker
 import com.personal.login.ui.DashboardScreen
 import com.personal.login.ui.OnboardingScreen
+import com.personal.login.ui.PeekPinScreen
 import com.personal.login.ui.RuleEditorScreen
 import java.time.LocalDate
 
@@ -20,6 +21,7 @@ private sealed class AppRoute {
     data object Onboarding : AppRoute()
     data object Dashboard : AppRoute()
     data class RuleEditor(val existingPackageName: String?) : AppRoute()
+    data object PeekPin : AppRoute()
 }
 
 class MainActivity : ComponentActivity() {
@@ -49,12 +51,17 @@ class MainActivity : ComponentActivity() {
                         secretStore = secretStore,
                         onAddApp = { route = AppRoute.RuleEditor(existingPackageName = null) },
                         onEditApp = { pkg -> route = AppRoute.RuleEditor(existingPackageName = pkg) },
+                        onPeekPin = { route = AppRoute.PeekPin },
                         onFixPermissions = { route = AppRoute.Onboarding },
                     )
                     is AppRoute.RuleEditor -> RuleEditorScreen(
                         sqliteBridge = sqliteBridge,
                         existingPackageName = current.existingPackageName,
                         onDone = { route = AppRoute.Dashboard },
+                    )
+                    AppRoute.PeekPin -> PeekPinScreen(
+                        secretStore = secretStore,
+                        onBack = { route = AppRoute.Dashboard },
                     )
                 }
             }
