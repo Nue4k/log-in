@@ -33,12 +33,17 @@ class MainActivity : ComponentActivity() {
 
         val readyAtLaunch = secretStore.hasMasterPin() &&
             PermissionChecker.checkStatus(this).allRequiredGranted
+        val openPeekPin = readyAtLaunch && intent?.getBooleanExtra(EXTRA_OPEN_PEEK_PIN, false) == true
 
         setContent {
             MaterialTheme {
                 var route by remember {
                     mutableStateOf<AppRoute>(
-                        if (readyAtLaunch) AppRoute.Dashboard else AppRoute.Onboarding,
+                        when {
+                            !readyAtLaunch -> AppRoute.Onboarding
+                            openPeekPin -> AppRoute.PeekPin
+                            else -> AppRoute.Dashboard
+                        },
                     )
                 }
                 when (val current = route) {
@@ -66,5 +71,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_PEEK_PIN = "extra_open_peek_pin"
     }
 }

@@ -104,7 +104,7 @@ object ScheduleAlarmScheduler {
                     cancelBypassEnd(context, app.packageName)
                 } else {
                     val remainingMs = (bypass.expiresAtEpochMs - nowEpoch)
-                        .coerceAtMost(PolicyEngine.BYPASS_DURATION_MS)
+                        .coerceAtMost(PolicyEngine.MAX_BYPASS_DURATION_MS)
                     scheduleBypassEnd(context, app.packageName, nowElapsed + remainingMs)
                 }
             }
