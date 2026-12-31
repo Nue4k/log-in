@@ -3,42 +3,59 @@ package com.personal.login
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import com.personal.login.data.KeystoreSecretStore
+import com.personal.login.data.SqliteBridge
 import com.personal.login.system.PermissionChecker
+import com.personal.login.ui.DashboardScreen
 import com.personal.login.ui.OnboardingScreen
+import com.personal.login.ui.RuleEditorScreen
+import java.time.LocalDate
+
+private sealed class AppRoute {
+    data object Onboarding : AppRoute()
+    data object Dashboard : AppRoute()
+    data class RuleEditor(val existingPackageName: String?) : AppRoute()
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val secretStore = KeystoreSecretStore(this)
+        val sqliteBridge = SqliteBridge.getInstance(this)
+        sqliteBridge.pruneOldLogs(LocalDate.now().minusDays(90).toString())
+
         val readyAtLaunch = secretStore.hasMasterPin() &&
             PermissionChecker.checkStatus(this).allRequiredGranted
 
         setContent {
             MaterialTheme {
-                var onboardingDone by remember { mutableStateOf(readyAtLaunch) }
-                if (!onboardingDone) {
-                    OnboardingScreen(
-                        secretStore = secretStore,
-                        onCompleted = { onboardingDone = true },
+                var route by remember {
+                    mutableStateOf<AppRoute>(
+                        if (readyAtLaunch) AppRoute.Dashboard else AppRoute.Onboarding,
                     )
-                } else {
-                    Surface(modifier = Modifier.fillMaxSize()) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(text = "Log-In Dashboard")
-                        }
-                    }
+                }
+                when (val current = route) {
+                    AppRoute.Onboarding -> OnboardingScreen(
+                        secretStore = secretStore,
+                        onCompleted = { route = AppRoute.Dashboard },
+                    )
+                    AppRoute.Dashboard -> DashboardScreen(
+                        sqliteBridge = sqliteBridge,
+                        secretStore = secretStore,
+                        onAddApp = { route = AppRoute.RuleEditor(existingPackageName = null) },
+                        onEditApp = { pkg -> route = AppRoute.RuleEditor(existingPackageName = pkg) },
+                        onFixPermissions = { route = AppRoute.Onboarding },
+                    )
+                    is AppRoute.RuleEditor -> RuleEditorScreen(
+                        sqliteBridge = sqliteBridge,
+                        existingPackageName = current.existingPackageName,
+                        onDone = { route = AppRoute.Dashboard },
+                    )
                 }
             }
         }
