@@ -42,6 +42,7 @@ import com.personal.login.data.ScheduleWindowRow
 import com.personal.login.data.SqliteBridge
 import com.personal.login.system.InstalledApp
 import com.personal.login.system.InstalledAppsLoader
+import com.personal.login.system.ScheduleAlarmScheduler
 
 private val DAY_LABELS = listOf(
     1 to "Sen",
@@ -368,6 +369,12 @@ fun RuleEditorScreen(
                             )
                         },
                     )
+                    if (isEnabled) {
+                        ScheduleAlarmScheduler.scheduleNextScheduleEnd(context, targetApp.packageName, windows)
+                    } else {
+                        ScheduleAlarmScheduler.cancelScheduleEnd(context, targetApp.packageName)
+                        ScheduleAlarmScheduler.cancelTimerEnd(context, targetApp.packageName)
+                    }
                     onDone()
                 },
                 modifier = Modifier
@@ -381,6 +388,9 @@ fun RuleEditorScreen(
                 OutlinedButton(
                     onClick = {
                         sqliteBridge.deleteManagedApp(existingPackageName)
+                        ScheduleAlarmScheduler.cancelScheduleEnd(context, existingPackageName)
+                        ScheduleAlarmScheduler.cancelTimerEnd(context, existingPackageName)
+                        ScheduleAlarmScheduler.cancelBypassEnd(context, existingPackageName)
                         onDone()
                     },
                     colors = ButtonDefaults.outlinedButtonColors(

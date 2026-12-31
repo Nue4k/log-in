@@ -84,7 +84,12 @@ class AppMonitorAccessibilityService : AccessibilityService() {
                 activeSessionElapsedMs = 0L,
             ),
         )
-        if (decision !is PolicyDecision.Blocked) return
+        if (decision !is PolicyDecision.Blocked) {
+            if (decision is PolicyDecision.Allowed && !decision.viaBypass) {
+                ScheduleAlarmScheduler.scheduleNextScheduleEnd(this, pkg, schedules)
+            }
+            return
+        }
         if (shouldDebounceBlock(pkg, nowElapsed, lastBlockedPackage, lastBlockedElapsedMs)) return
 
         lastBlockedPackage = pkg
