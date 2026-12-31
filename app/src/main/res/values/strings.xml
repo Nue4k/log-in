@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">Mendeteksi aplikasi target saat dibuka secara offline (event-driven tanpa polling) untuk mengembalikan ke Home dan menampilkan layar kunci Log-In.</string>
+</resources>
