@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.ceil
 
-private const val PEEK_COOLDOWN_SECONDS = 45
+private const val PEEK_COOLDOWN_SECONDS = 10
 
 private enum class PeekStep {
     VERIFY_MASTER_PIN,
@@ -167,7 +167,7 @@ fun PeekPinScreen(
                 PeekStep.VERIFY_MASTER_PIN -> {
                     val lockedOut = lockoutRemainingSec > 0
                     Text(
-                        text = "Masukkan Master PIN 6 angka untuk memulai jeda tunggu 45 detik.",
+                        text = "Masukkan Master PIN 6 angka untuk memulai jeda tunggu $PEEK_COOLDOWN_SECONDS detik.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -249,7 +249,7 @@ fun PeekPinScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Text(
-                                text = "Meninggalkan layar ini akan mereset hitung mundur dari 45 detik.",
+                                text = "Meninggalkan layar ini akan mereset hitung mundur dari $PEEK_COOLDOWN_SECONDS detik.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
